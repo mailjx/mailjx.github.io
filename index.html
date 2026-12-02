@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>简信 Mailjx — 简单收发件</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+
+  <!-- ZhiBi 稚笔手写字体 -->
+  <link rel="stylesheet" href="https://cdn.sevencdn.com/gh/openrepos/zhibi@main/zhibi.css" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.sevencdn.com/npm/@tailwindcss/browser@4.3.5/dist/index.global.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: {
+              bg: '#EAECE2',
+              card: '#F9F9F4',
+              ink: '#2C2C2A',
+              muted: '#74746C',
+              line: '#B8B9AE',
+              sun: '#E8C56B',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --font-zhibi: 'ZhiBi', 'ZhiBi Typeface', 'Zhibi', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #EAECE2;
+      color: #2C2C2A;
+      font-family: var(--font-zhibi);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* 细腻棉纸颗粒肌理 */
+    .paper-grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0.04;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+
+    .font-mono-label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      letter-spacing: 0.14em;
+    }
+
+    /* 中央小卡 */
+    .paper-card {
+      background: rgba(249, 249, 244, 0.88);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid rgba(44, 44, 42, 0.22);
+      box-shadow:
+        0 18px 40px -18px rgba(44, 44, 42, 0.12),
+        0 2px 6px rgba(44, 44, 42, 0.04);
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .paper-card:hover {
+      box-shadow:
+        0 26px 52px -18px rgba(44, 44, 42, 0.16),
+        0 4px 10px rgba(44, 44, 42, 0.05);
+    }
+
+    /* 进入邮箱按钮 */
+    .mail-btn {
+      background-color: #2C2C2A;
+      color: #F9F9F4;
+      border: 1.5px solid #2C2C2A;
+      box-shadow: 4px 4px 0px rgba(44, 44, 42, 0.14);
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .mail-btn:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 7px 7px 0px rgba(232, 197, 107, 0.6);
+      background-color: #222220;
+    }
+
+    .mail-btn:active {
+      transform: translate(1px, 1px);
+      box-shadow: 2px 2px 0px rgba(44, 44, 42, 0.2);
+    }
+
+    /* 简笔画钢笔描边渐显 */
+    .sketch-path {
+      stroke-dasharray: 420;
+      stroke-dashoffset: 420;
+      animation: drawInk 2.2s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+    }
+
+    .sketch-delay-1 { animation-delay: 0.2s; }
+    .sketch-delay-2 { animation-delay: 0.45s; }
+    .sketch-delay-3 { animation-delay: 0.7s; }
+
+    @keyframes drawInk {
+      to { stroke-dashoffset: 0; }
+    }
+
+    /* 轻柔呼吸漂浮 */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-8px) rotate(1.2deg); }
+    }
+
+    @keyframes floatReverse {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(7px) rotate(-1.2deg); }
+    }
+
+    .animate-float-slow {
+      animation: floatSlow 7s ease-in-out infinite;
+    }
+
+    .animate-float-reverse {
+      animation: floatReverse 8.5s ease-in-out infinite;
+    }
+
+    /* 小卡入场 */
+    @keyframes gentleFadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(16px) rotate(-0.4deg);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) rotate(0deg);
+      }
+    }
+
+    .animate-gentle-in {
+      animation: gentleFadeUp 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 小信封盖子悬停开合 */
+    .envelope-flap {
+      transform-origin: 65px 46px;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.btn-hovered .envelope-flap {
+      transform: scaleY(-0.85);
+    }
+
+    .envelope-letter {
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+    }
+    body.btn-hovered .envelope-letter {
+      transform: translateY(-14px);
+      opacity: 1;
+    }
+
+    /* 小太阳慢转 */
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spin-slow {
+      animation: slowSpin 38s linear infinite;
+    }
+  </style>
+</head>
+
+<body class="relative flex flex-col justify-between min-h-screen">
+
+  <!-- 纸张肌理 -->
+  <div class="paper-grain"></div>
+
+  <!-- 背景手绘简笔画层 -->
+  <div id="doodle-layer" class="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+
+    <!-- 1. 左上角：小山、嫩芽与太阳 -->
+    <div class="parallax-item absolute top-[13%] left-[5%] sm:left-[10%] opacity-65 sm:opacity-80" data-depth="18">
+      <div class="animate-float-slow">
+        <svg class="w-36 sm:w-48 text-paper-ink/75" viewBox="0 0 180 120" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle class="sketch-path" cx="136" cy="30" r="10" />
+          <path class="sketch-path sketch-delay-1" d="M136 12v4M152 24l3-2M153 37l4 1M120 23l-3-2" />
+          <path class="sketch-path" d="M16 96 C 36 94, 48 68, 62 72 C 74 75, 80 86, 88 80 C 98 72, 108 48, 120 48 C 132 48, 146 84, 166 96" />
+          <path class="sketch-path sketch-delay-2" d="M12 99 Q 90 96, 168 98" />
+          <path class="sketch-path sketch-delay-2" d="M111 63 L 116 58 L 121 63 L 126 58" />
+          <path class="sketch-path sketch-delay-3" d="M46 83 L 46 67" />
+          <path class="sketch-path sketch-delay-3" d="M46 73 C 40 72, 37 66, 42 63 C 45 62, 46 68, 46 73 Z" />
+          <path class="sketch-path sketch-delay-3" d="M46 71 C 52 70, 55 64, 50 61 C 47 60, 46 66, 46 71 Z" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- 2. 右上角：手绘纸飞机与虚线航迹 -->
+    <div class="parallax-item absolute top-[15%] right-[5%] sm:right-[11%] opacity-70 sm:opacity-85" data-depth="-24">
+      <div class="animate-float-reverse">
+        <svg class="w-36 sm:w-48 text-paper-ink/75" viewBox="0 0 180 120" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 96 C 48 92, 54 62, 36 58 C 20 55, 22 76, 48 74 C 76 72, 92 52, 114 44" stroke-dasharray="4 5" class="opacity-55" />
+          <path class="sketch-path" d="M120 40 L 160 22 L 138 60 L 128 48 Z" fill="#F9F9F4" fill-opacity="0.7" />
+          <path class="sketch-path sketch-delay-1" d="M160 22 L 128 48 L 128 60 L 134 54" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- 3. 左下角：手绘小信封 -->
+    <div class="parallax-item absolute bottom-[12%] left-[6%] sm:left-[12%] opacity-75 sm:opacity-90" data-depth="-20">
+      <div class="animate-float-reverse">
+        <svg class="w-32 sm:w-40 text-paper-ink/80 overflow-visible" viewBox="0 0 130 110" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <g class="envelope-letter opacity-0">
+            <rect x="28" y="34" width="74" height="44" rx="2" fill="#FFFDF7" stroke="currentColor" stroke-width="1.3" />
+            <circle cx="84" cy="48" r="5" fill="#E8C56B" stroke="none" />
+            <path d="M38 48 H 68 M38 58 H 58" stroke-width="1.2" />
+          </g>
+          <rect class="sketch-path" x="18" y="46" width="94" height="52" rx="2" fill="#F9F9F4" fill-opacity="0.85" />
+          <path class="sketch-path sketch-delay-1" d="M19 97 L 54 69 M111 97 L 76 69" />
+          <path class="envelope-flap sketch-path sketch-delay-2" d="M19 47 L 65 76 L 111 47" fill="#F9F9F4" fill-opacity="0.9" />
+          <path class="sketch-path sketch-delay-3" d="M12 98 C 9 90, 5 87, 3 88 M12 98 C 12 89, 15 84, 17 85" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- 4. 右下角：窗台小花 -->
+    <div class="parallax-item absolute bottom-[11%] right-[6%] sm:right-[11%] opacity-70 sm:opacity-85" data-depth="22">
+      <div class="animate-float-slow">
+        <svg class="w-28 sm:w-36 text-paper-ink/75" viewBox="0 0 120 130" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path class="sketch-path" d="M40 94 H 80 L 74 114 H 46 Z" fill="#F9F9F4" fill-opacity="0.65" />
+          <path class="sketch-path sketch-delay-1" d="M37 94 H 83" />
+          <path class="sketch-path sketch-delay-1" d="M60 94 C 59 80, 61 68, 60 54" />
+          <path class="sketch-path sketch-delay-2" d="M60 76 C 48 75, 43 66, 51 63 C 56 61, 60 69, 60 76 Z" />
+          <path class="sketch-path sketch-delay-2" d="M60 72 C 72 71, 77 62, 69 59 C 64 57, 60 65, 60 72 Z" />
+          <circle class="sketch-path sketch-delay-2" cx="60" cy="40" r="5.5" fill="#E8C56B" fill-opacity="0.7" />
+          <path class="sketch-path sketch-delay-3" d="M60 34 C 54 22, 66 22, 60 34 M65 38 C 76 30, 79 42, 65 40 M63 45 C 72 56, 61 60, 60 46 M56 44 C 48 56, 40 46, 54 41 M55 37 C 44 30, 49 20, 58 34" />
+          <path class="sketch-path sketch-delay-3" d="M32 34 L 36 37 M30 47 L 35 47 M86 33 L 82 36 M88 46 L 83 46" />
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 点击放飞简笔画纸飞机的容器 -->
+  <div id="flying-planes-layer" class="fixed inset-0 z-10 pointer-events-none overflow-hidden"></div>
+
+  <!-- 顶部极简边注 -->
+  <header class="relative z-10 w-full px-6 sm:px-10 pt-6 sm:pt-8 flex items-start justify-between pointer-events-none">
+    <div class="flex items-center gap-3">
+      <svg class="w-6 h-6 text-paper-ink/75 spin-slow" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
+        <circle cx="16" cy="16" r="5.5" />
+        <path d="M16 4v3M16 25v3M4 16h3M25 16h3M7.5 7.5l2.1 2.1M22.4 22.4l2.1 2.1M24.5 7.5l-2.1 2.1M9.6 22.4l-2.1 2.1" />
+      </svg>
+      <span class="font-mono-label text-[11px] sm:text-xs text-paper-muted uppercase">
+        MAILJX.
+      </span>
+    </div>
+
+    <div class="text-right text-sm sm:text-base text-paper-muted leading-relaxed">
+      <p>写给平凡日子的一封信，</p>
+      <p class="opacity-80">轻点空白处，放飞纸飞机。</p>
+    </div>
+  </header>
+
+  <!-- 中央纯净主卡片 -->
+  <main class="relative z-10 flex-1 flex items-center justify-center px-5 pointer-events-none">
+    <section class="paper-card animate-gentle-in pointer-events-auto w-full max-w-[460px] px-7 sm:px-10 py-8 sm:py-10 rounded-[2px]">
+
+      <!-- 小卡顶部栏 -->
+      <div class="flex items-center justify-between border border-paper-ink/25 px-3 py-1.5 mb-8 text-xs text-paper-muted">
+        <span class="font-mono-label">01</span>
+        <span class="font-mono-label uppercase">简信 / MAILJX</span>
+      </div>
+
+      <!-- 品牌名与简介 -->
+      <div class="text-center space-y-4">
+        <div class="inline-block relative">
+          <h1 class="inline-flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1 text-paper-ink leading-none">
+            <span class="text-5xl sm:text-6xl tracking-wide">简信</span>
+            <span class="text-3xl sm:text-4xl text-paper-ink/80 tracking-wider">Mailjx</span>
+          </h1>
+          <svg class="w-44 mx-auto mt-2.5 text-paper-ink/40" viewBox="0 0 180 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+            <path d="M4 7 Q 45 2, 90 6 T 176 5" />
+          </svg>
+        </div>
+
+        <p class="text-2xl sm:text-3xl text-paper-ink/85 tracking-wider pt-1">
+          简单收发件
+        </p>
+
+        <p class="text-sm sm:text-base text-paper-muted pt-1">
+          把喜欢的字留下来，也给自己留一点空白。
+        </p>
+      </div>
+
+      <div class="my-8 border-t border-paper-ink/15"></div>
+
+      <!-- 主按钮：进入邮箱 -->
+      <div class="flex flex-col items-center gap-3">
+        <a
+          id="enter-mail-btn"
+          href="https://app.mailjx.com/mail"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mail-btn group inline-flex items-center justify-center gap-3 px-9 py-3.5 rounded-[2px] text-xl sm:text-2xl tracking-wider"
+        >
+          <span>进入邮箱</span>
+          <svg class="w-5 h-5 transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 2L11 13" />
+            <path d="M22 2L15 22L11 13L2 9L22 2Z" />
+          </svg>
+        </a>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- 底部落款 -->
+  <footer class="relative z-10 w-full px-6 sm:px-10 pb-6 sm:pb-7 flex items-center justify-between text-xs sm:text-sm text-paper-muted pointer-events-none">
+    <span class="font-mono-label text-[11px]">简信 MAILJX · A LITTLE MAILBOX</span>
+    <span class="flex items-center gap-2">
+      <span>慢慢看，也慢慢写。</span>
+      <span class="text-base leading-none">✳</span>
+    </span>
+  </footer>
+
+  <!-- 自动同步 ZhiBi 字体族名称 -->
+  <script>
+    (function syncZhiBiFont() {
+      if (!document.fonts) return;
+      document.fonts.ready.then(() => {
+        for (const font of document.fonts) {
+          const name = (font.family || '').replace(/['"]/g, '');
+          if (name.toLowerCase().includes('zhibi')) {
+            document.documentElement.style.setProperty(
+              '--font-zhibi',
+              `"${name}", "ZhiBi", "PingFang SC", "Microsoft YaHei", sans-serif`
+            );
+            break;
+          }
+        }
+      });
+    })();
+  </script>
+
+  <!-- 轻量视差 + 点击放飞简笔画纸飞机 -->
+  <script>
+    (function initSketchInteractions() {
+      const parallaxItems = document.querySelectorAll('.parallax-item');
+      const flyingLayer = document.getElementById('flying-planes-layer');
+      const enterBtn = document.getElementById('enter-mail-btn');
+
+      let targetX = 0;
+      let targetY = 0;
+      let currentX = 0;
+      let currentY = 0;
+
+      window.addEventListener('mousemove', (e) => {
+        targetX = (e.clientX / window.innerWidth - 0.5) * 2;
+        targetY = (e.clientY / window.innerHeight - 0.5) * 2;
+      });
+
+      function updateParallax() {
+        currentX += (targetX - currentX) * 0.05;
+        currentY += (targetY - currentY) * 0.05;
+
+        parallaxItems.forEach((el) => {
+          const depth = parseFloat(el.dataset.depth || '15');
+          el.style.transform = `translate3d(${currentX * depth}px, ${currentY * depth}px, 0)`;
+        });
+
+        requestAnimationFrame(updateParallax);
+      }
+      updateParallax();
+
+      if (enterBtn) {
+        enterBtn.addEventListener('mouseenter', () => document.body.classList.add('btn-hovered'));
+        enterBtn.addEventListener('mouseleave', () => document.body.classList.remove('btn-hovered'));
+      }
+
+      window.addEventListener('click', (e) => {
+        if (e.target.closest('a, button, .paper-card')) return;
+
+        const planeEl = document.createElement('div');
+        planeEl.style.position = 'absolute';
+        planeEl.style.left = `${e.clientX - 20}px`;
+        planeEl.style.top = `${e.clientY - 16}px`;
+        planeEl.style.width = '40px';
+        planeEl.style.height = '32px';
+        planeEl.style.willChange = 'transform, opacity';
+
+        planeEl.innerHTML = `
+          <svg viewBox="0 0 40 32" fill="none" stroke="#2C2C2A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12 L37 16 L8 28 L12 18 Z" fill="#F9F9F4" fill-opacity="0.9" />
+            <path d="M37 16 L12 18 L14 25" />
+          </svg>
+        `;
+
+        flyingLayer.appendChild(planeEl);
+
+        const dir = Math.random() > 0.35 ? 1 : -1;
+        const vx = dir * (2.4 + Math.random() * 1.4);
+        const vy = -(1.8 + Math.random() * 1.2);
+        let x = 0;
+        let y = 0;
+        let t = 0;
+
+        function flyStep() {
+          t += 1;
+          x += vx;
+          y += vy + Math.sin(t * 0.12) * 0.7;
+
+          const angle = Math.atan2(vy + Math.cos(t * 0.12) * 0.6, vx) * (180 / Math.PI);
+          const scale = Math.max(0.3, 1 - t / 130);
+          const opacity = t > 75 ? Math.max(0, 1 - (t - 75) / 45) : 0.9;
+
+          planeEl.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${angle}deg) scale(${scale})`;
+          planeEl.style.opacity = opacity;
+
+          if (t < 120) {
+            requestAnimationFrame(flyStep);
+          } else {
+            planeEl.remove();
+          }
+        }
+
+        requestAnimationFrame(flyStep);
+      });
+    })();
+  </script>
+</body>
+</html>
